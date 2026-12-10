@@ -1,0 +1,2054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>资源目标工作台</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    body {
+      background-color: #f5f0e6;
+      background-image: radial-gradient(#e8e0d0 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: #5a4a3a;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 整体布局 */
+    .app {
+      display: flex;
+      height: calc(100vh - 50px);
+      padding: 16px;
+      gap: 16px;
+    }
+
+    /* 左侧侧边栏 */
+    .sidebar {
+      width: 220px;
+      flex-shrink: 0;
+      background: #fdfaf3;
+      border-radius: 24px;
+      padding: 16px;
+      box-shadow: 0 4px 12px rgba(90, 74, 58, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 15px;
+      padding: 6px 4px;
+      cursor: pointer;
+      user-select: none;
+      color: #6b5a48;
+    }
+
+    .group-header .arrow {
+      transition: transform 0.2s;
+      font-size: 12px;
+    }
+
+    .group.collapsed .arrow {
+      transform: rotate(-90deg);
+    }
+
+    .group-items {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+
+    .group.collapsed .group-items {
+      max-height: 0 !important;
+    }
+
+    .item {
+      padding: 8px 10px;
+      border-radius: 14px;
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
+    }
+
+    .item:hover {
+      background: #f0e8d8;
+      transform: translateX(2px);
+    }
+
+    .item.active {
+      background: #e8e0d0;
+      font-weight: 500;
+      box-shadow: inset 3px 0 0 #4a7cff;
+    }
+
+    .item .count {
+      font-size: 12px;
+      color: #9a8a78;
+      background: #f0e8d8;
+      padding: 2px 6px;
+      border-radius: 10px;
+    }
+
+    /* 中间主内容区 */
+    .main-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .main-header {
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .main-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #5a4a3a;
+    }
+
+    .main-subtitle {
+      font-size: 13px;
+      color: #8a7a68;
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .search-input {
+      width: 200px;
+      padding: 9px 14px;
+      border: none;
+      border-radius: 14px;
+      background: #fdfaf3;
+      color: #5a4a3a;
+      font-size: 13px;
+      outline: none;
+      box-shadow: 0 2px 8px rgba(90, 74, 58, 0.06);
+    }
+
+    .search-input::placeholder {
+      color: #aaa090;
+    }
+
+    .search-input {
+      transition: box-shadow 0.2s, transform 0.2s;
+    }
+
+    .search-input:focus {
+      box-shadow: 0 0 0 3px rgba(74, 124, 255, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .add-btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 14px;
+      background: #4a7cff;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(74, 124, 255, 0.2);
+    }
+
+    .add-btn:hover {
+      opacity: 0.9;
+    }
+
+    .filter-chip {
+      padding: 6px 10px;
+      border-radius: 12px;
+      background: #e8e0ff;
+      color: #5a4a9a;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .card-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+      overflow-y: auto;
+      padding: 4px;
+      align-content: start;
+    }
+
+    .card {
+      background: #fdfaf3;
+      border-radius: 20px;
+      padding: 16px;
+      box-shadow: 0 3px 10px rgba(90, 74, 58, 0.06);
+      cursor: pointer;
+      border: 2px solid transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      animation: cardIn 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s, border-color 0.22s, background 0.22s;
+    }
+
+    .card:hover {
+      transform: translateY(-3px) rotate(-0.25deg);
+      box-shadow: 0 8px 18px rgba(90, 74, 58, 0.12);
+    }
+
+    .card.active {
+      border-color: #4a7cff;
+      background: #f8f6ff;
+    }
+
+    .card-title {
+      font-weight: 600;
+      font-size: 15px;
+      color: #5a4a3a;
+      word-break: break-word;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: #7a6a58;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px dashed #e0d8c8;
+      font-size: 12px;
+    }
+
+    .status {
+      padding: 3px 8px;
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .status.available, .status.active {
+      background: #d8e8d8;
+      color: #4a7a4a;
+    }
+
+    .status.pending {
+      background: #f0e0b8;
+      color: #8a6a2a;
+    }
+
+    .status.discard, .status.paused {
+      background: #f0d0d0;
+      color: #9a4a4a;
+    }
+
+    .status.done {
+      background: #d8e0f0;
+      color: #4a5a8a;
+    }
+
+    .tag {
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #f0e8d8;
+      color: #8a7a68;
+      font-size: 11px;
+    }
+
+    .link-target {
+      color: #8a7a68;
+      cursor: pointer;
+    }
+
+    .link-target:hover {
+      color: #4a7cff;
+    }
+
+    .card-link {
+      color: #4a7cff;
+      text-decoration: none;
+      margin-left: auto;
+    }
+
+    .empty-state {
+      grid-column: 1 / -1;
+      padding: 60px 20px;
+      text-align: center;
+      color: #9a8a78;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+
+    .empty-state .empty-icon {
+      font-size: 32px;
+      display: block;
+      margin-bottom: 8px;
+      opacity: 0.6;
+    }
+
+    /* 右侧详情面板 */
+    .detail-panel {
+      width: 380px;
+      flex-shrink: 0;
+      background: #fdfaf3;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 4px 12px rgba(90, 74, 58, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-y: auto;
+    }
+
+    .detail-title {
+      font-size: 17px;
+      font-weight: 600;
+      color: #5a4a3a;
+      word-break: break-word;
+    }
+
+    .detail-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .detail-label {
+      font-size: 13px;
+      color: #9a8a78;
+    }
+
+    .detail-value {
+      font-size: 14px;
+      color: #5a4a3a;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .detail-value.clickable {
+      color: #4a7cff;
+      cursor: pointer;
+    }
+
+    .detail-value pre {
+      white-space: pre-wrap;
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .detail-row {
+      display: flex;
+      gap: 12px;
+    }
+
+    .detail-row .detail-section {
+      flex: 1;
+    }
+
+    .detail-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: auto;
+      padding-top: 12px;
+    }
+
+    .btn {
+      flex: 1;
+      min-width: 90px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.18s, box-shadow 0.18s, opacity 0.2s;
+    }
+
+    .btn-primary {
+      background: #4a7cff;
+      color: white;
+    }
+
+    .btn-secondary {
+      background: #e8e0d0;
+      color: #5a4a3a;
+    }
+
+    .btn-danger {
+      background: #f0d0d0;
+      color: #9a4a4a;
+    }
+
+    .btn:hover {
+      opacity: 0.95;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 10px rgba(90, 74, 58, 0.12);
+    }
+
+    .btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+
+    /* 底部随手记 */
+    .quick-input {
+      height: 50px;
+      padding: 0 16px 16px;
+    }
+
+    .quick-input input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 18px;
+      background: #fdfaf3;
+      padding: 0 20px;
+      font-size: 14px;
+      color: #5a4a3a;
+      box-shadow: 0 2px 8px rgba(90, 74, 58, 0.06);
+      outline: none;
+    }
+
+    .quick-input input::placeholder {
+      color: #aaa090;
+    }
+
+    .quick-input input {
+      transition: box-shadow 0.22s, transform 0.22s;
+    }
+
+    .quick-input input:focus {
+      box-shadow: 0 0 0 3px rgba(74, 124, 255, 0.14), 0 4px 14px rgba(90, 74, 58, 0.08);
+      transform: translateY(-1px);
+    }
+
+    /* 弹窗 */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(90, 74, 58, 0.35);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.show {
+      display: flex;
+      animation: fadeIn 0.18s ease both;
+    }
+
+    .modal-backdrop.show .modal {
+      animation: modalIn 0.3s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fdfaf3;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 12px 40px rgba(90, 74, 58, 0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .modal-close {
+      border: none;
+      background: transparent;
+      color: #9a8a78;
+      font-size: 24px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      font-size: 13px;
+      color: #8a7a68;
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #e0d8c8;
+      border-radius: 12px;
+      background: #fffdf8;
+      color: #5a4a3a;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: #4a7cff;
+      box-shadow: 0 0 0 3px rgba(74, 124, 255, 0.12);
+    }
+
+    .form-group textarea {
+      resize: vertical;
+      line-height: 1.6;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    /* 轻提示 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 70px;
+      transform: translate(-50%, 20px);
+      background: #5a4a3a;
+      color: #fffaf3;
+      padding: 10px 18px;
+      border-radius: 14px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .toast.show {
+      animation: toastIn 0.34s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+    }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #d8d0c0;
+      border-radius: 3px;
+    }
+
+    /* 动效：卡片依次落位、详情翻页、弹窗弹出 */
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(14px) rotate(-0.6deg); }
+      to { opacity: 1; transform: translateY(0) rotate(0); }
+    }
+
+    @keyframes detailIn {
+      from { opacity: 0; transform: translateX(10px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes modalIn {
+      from { opacity: 0; transform: translateY(16px) scale(0.96) rotate(-0.5deg); }
+      to { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
+    }
+
+    @keyframes stampIn {
+      from { opacity: 0; transform: scale(0.85) rotate(-5deg); }
+      to { opacity: 1; transform: scale(1) rotate(0); }
+    }
+
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, 18px) scale(0.94); }
+      70% { opacity: 1; transform: translate(-50%, -3px) scale(1.02); }
+      100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    }
+
+    /* 内容流程引导：收集 → 验证 → 绑定目标 → 沉淀复用 */
+    .flow-strip {
+      background: #fdfaf3;
+      border-radius: 18px;
+      padding: 10px 14px;
+      box-shadow: 0 2px 8px rgba(90, 74, 58, 0.05);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .flow-step {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 9px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+      animation: stampIn 0.34s cubic-bezier(0.2, 1.1, 0.3, 1) both;
+    }
+
+    .flow-step:hover {
+      background: #f0e8d8;
+      transform: translateY(-2px);
+    }
+
+    .flow-step.active {
+      background: #e8e0d0;
+    }
+
+    .flow-num {
+      width: 21px;
+      height: 21px;
+      border-radius: 50%;
+      background: #e0d8c8;
+      color: #8a7a68;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 600;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .flow-step.active .flow-num {
+      background: #4a7cff;
+      color: #fff;
+    }
+
+    .flow-label {
+      font-size: 13px;
+    }
+
+    .flow-count {
+      font-size: 11px;
+      color: #9a8a78;
+    }
+
+    .flow-arrow {
+      color: #c8bca8;
+      font-size: 12px;
+    }
+
+    .flow-note {
+      margin-left: auto;
+      font-size: 12px;
+      color: #9a8a78;
+    }
+
+    /* 卡片上的下一步行动 */
+    .card-next {
+      font-size: 12px;
+      color: #8a6a2a;
+      background: #f7eed2;
+      border-radius: 10px;
+      padding: 6px 8px;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .next-box {
+      background: #f7eed2;
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .next-box .detail-label {
+      color: #8a6a2a;
+    }
+
+    .next-actions .btn {
+      padding: 7px 10px;
+      font-size: 12px;
+      min-width: 0;
+    }
+
+    .detail-content {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      animation: detailIn 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    }
+
+    @media (max-width: 1000px) {
+      .detail-panel {
+        width: 320px;
+      }
+      .search-input {
+        width: 150px;
+      }
+      .flow-note {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+
+  <style id="journal-theme">
+    :root {
+      --paper: #f6efe1;
+      --paper-2: #fffaf0;
+      --ink: #5b4636;
+      --ink-soft: #7a6450;
+      --red: #c26858;
+      --red-dark: #a94f42;
+      --yellow: #dca53d;
+      --yellow-soft: #f0d9a8;
+      --green: #7c957d;
+      --line: #b9a38a;
+    }
+
+    body {
+      background-color: var(--paper);
+      background-image:
+        radial-gradient(rgba(91, 70, 54, 0.10) 0.5px, transparent 0.5px),
+        radial-gradient(rgba(91, 70, 54, 0.06) 0.5px, transparent 0.5px),
+        repeating-linear-gradient(0deg, transparent 0 3px, rgba(91, 70, 54, 0.018) 3px 4px);
+      background-size: 17px 17px, 29px 29px, 100% 4px;
+      background-position: 0 0, 8px 12px, 0 0;
+      color: var(--ink);
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.045;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .app,
+    .quick-input {
+      position: relative;
+      z-index: 1;
+    }
+
+    .sidebar,
+    .detail-panel {
+      background: var(--paper-2);
+      border: 2px solid var(--ink);
+      box-shadow: 4px 5px 0 rgba(91, 70, 54, 0.13);
+    }
+
+    .sidebar {
+      border-radius: 26px 18px 30px 20px / 20px 28px 18px 26px;
+    }
+
+    .detail-panel {
+      border-radius: 22px 30px 20px 28px / 28px 20px 30px 22px;
+    }
+
+    .group-header,
+    .main-title,
+    .card-title,
+    .detail-title,
+    .flow-num,
+    .flow-note,
+    .modal-header {
+      font-family: "Kaiti SC", "STKaiti", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .group-header,
+    .main-title,
+    .card-title,
+    .detail-title {
+      color: var(--ink);
+    }
+
+    .group-header .arrow {
+      color: var(--red);
+    }
+
+    .main-subtitle,
+    .detail-label,
+    .detail-value,
+    .empty-state,
+    .flow-note {
+      color: var(--ink-soft);
+    }
+
+    .item {
+      color: var(--ink);
+      border: 1.5px dashed transparent;
+    }
+
+    .item:hover {
+      background: #f3e8d2;
+      transform: translateX(2px) rotate(-0.4deg);
+    }
+
+    .item.active {
+      background: var(--yellow-soft);
+      border-color: var(--ink);
+      box-shadow: 2px 3px 0 rgba(91, 70, 54, 0.1);
+      transform: rotate(-0.5deg);
+    }
+
+    .item .count {
+      background: #f0e4cf;
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+    }
+
+    .search-input,
+    .quick-input input,
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      background: var(--paper-2);
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+    }
+
+    .search-input:focus,
+    .quick-input input:focus {
+      border-color: var(--red);
+      box-shadow: 3px 4px 0 rgba(194, 104, 88, 0.16);
+      transform: translateY(-1px) rotate(-0.2deg);
+    }
+
+    .add-btn {
+      background: var(--red);
+      color: #fffaf0;
+      border: 2px solid var(--ink);
+      border-radius: 16px 11px 18px 12px / 12px 18px 11px 16px;
+      box-shadow: 3px 4px 0 var(--ink);
+    }
+
+    .add-btn:hover {
+      opacity: 1;
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 5px 0 var(--ink);
+    }
+
+    .filter-chip {
+      background: var(--yellow-soft);
+      color: var(--ink);
+      border: 1.5px dashed var(--ink);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      color: #4f6f55;
+      background: #e4ece0;
+      border: 1px solid var(--green);
+      border-radius: 9px 6px 10px 7px / 7px 10px 6px 9px;
+      padding: 4px 8px;
+      white-space: nowrap;
+    }
+
+    .status-filter {
+      padding: 8px 10px;
+      background: var(--paper-2);
+      color: var(--ink);
+      border: 1px solid var(--line-ink);
+      border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .flow-strip {
+      background: var(--paper-2);
+      border: 2px solid var(--ink);
+      border-radius: 18px 12px 20px 14px / 14px 20px 12px 18px;
+      box-shadow: 2px 3px 0 rgba(91, 70, 54, 0.1);
+    }
+
+    .flow-step {
+      color: var(--ink);
+      border: 1.5px dashed transparent;
+    }
+
+    .flow-step:hover {
+      background: #f3e8d2;
+    }
+
+    .flow-step.active {
+      background: var(--yellow-soft);
+      border-color: var(--ink);
+    }
+
+    .flow-num {
+      background: #eed9d3;
+      color: var(--ink);
+      border: 1.5px solid var(--ink);
+      border-radius: 50% 45% 55% 48% / 48% 55% 45% 52%;
+    }
+
+    .flow-step:nth-of-type(2) .flow-num { background: var(--yellow-soft); }
+    .flow-step:nth-of-type(3) .flow-num { background: #e4ece0; }
+    .flow-step:nth-of-type(4) .flow-num { background: #e8ddc9; }
+    .flow-step.active .flow-num { background: var(--yellow); color: #fffaf0; }
+
+    .flow-arrow {
+      display: inline-block;
+      width: 16px;
+      height: 0;
+      margin: 0 2px;
+      font-size: 0;
+      border-top: 2px dashed var(--line);
+      position: relative;
+    }
+
+    .flow-arrow::after {
+      content: '';
+      position: absolute;
+      right: -1px;
+      top: -5px;
+      width: 6px;
+      height: 6px;
+      border-top: 2px solid var(--line);
+      border-right: 2px solid var(--line);
+      transform: rotate(45deg);
+    }
+
+    .card {
+      background: var(--paper-2);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      border-radius: 22px 14px 26px 16px / 16px 24px 14px 22px;
+      box-shadow: 3px 4px 0 rgba(91, 70, 54, 0.12);
+    }
+
+    .card:nth-child(even) {
+      border-radius: 16px 26px 14px 24px / 24px 16px 26px 14px;
+    }
+
+    .card:hover {
+      transform: translateY(-3px) rotate(-0.6deg);
+      box-shadow: 5px 7px 0 rgba(91, 70, 54, 0.14);
+    }
+
+    .card.active {
+      border-color: var(--red);
+      background: #fff6ef;
+      box-shadow: 3px 4px 0 rgba(194, 104, 88, 0.22);
+    }
+
+    .card-title {
+      font-size: 16px;
+    }
+
+    .card-desc {
+      color: var(--ink-soft);
+    }
+
+    .card-footer {
+      border-top: 1.5px dashed var(--line);
+    }
+
+    .card-next {
+      background: var(--yellow-soft);
+      color: #8a6420;
+      border: 1px dashed var(--yellow);
+      border-radius: 10px 7px 12px 8px / 8px 12px 7px 10px;
+    }
+
+    .tag {
+      background: #f0e4cf;
+      color: var(--ink-soft);
+      border: 1px solid var(--line);
+      border-radius: 9px 6px 10px 7px / 7px 10px 6px 9px;
+    }
+
+    .link-target { color: var(--red-dark); }
+    .link-target:hover { color: var(--red); }
+    .card-link { color: var(--green); }
+
+    .status {
+      border: 1px solid var(--ink);
+      border-radius: 9px 6px 10px 7px / 7px 10px 6px 9px;
+    }
+
+    .status.available,
+    .status.active,
+    .status.done {
+      background: #e4ece0;
+      color: #4f6f55;
+      border-color: var(--green);
+    }
+
+    .status.pending,
+    .status.paused {
+      background: var(--yellow-soft);
+      color: #8a6420;
+      border-color: #c99a3c;
+    }
+
+    .status.discard {
+      background: #eed9d3;
+      color: #9a4a3f;
+      border-color: var(--red);
+    }
+
+    .detail-value.clickable { color: var(--red-dark); }
+    .detail-value a { color: var(--green) !important; }
+
+    .next-box {
+      background: var(--yellow-soft);
+      border: 1.5px dashed var(--ink);
+      border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+    }
+
+    .next-box .detail-label { color: #8a6420; }
+
+    .btn {
+      border: 2px solid var(--ink);
+      box-shadow: 2px 3px 0 var(--ink);
+      border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+    }
+
+    .btn-primary {
+      background: var(--red);
+      color: #fffaf0;
+    }
+
+    .btn-secondary {
+      background: var(--yellow-soft);
+      color: var(--ink);
+    }
+
+    .btn-danger {
+      background: #eed9d3;
+      color: #9a4a3f;
+    }
+
+    .btn:hover {
+      opacity: 1;
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 4px 0 var(--ink);
+    }
+
+    .modal {
+      background: var(--paper-2);
+      border: 2px solid var(--ink);
+      border-radius: 26px 18px 30px 20px / 20px 30px 18px 26px;
+      box-shadow: 6px 8px 0 rgba(91, 70, 54, 0.18);
+    }
+
+    .modal-header { color: var(--ink); }
+    .modal-close { color: var(--red-dark); }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--red);
+      box-shadow: 3px 3px 0 rgba(194, 104, 88, 0.14);
+    }
+
+    .toast {
+      background: var(--ink);
+      color: var(--paper-2);
+      border: 2px solid var(--ink);
+      border-radius: 14px 10px 16px 12px / 12px 16px 10px 14px;
+      box-shadow: 3px 4px 0 rgba(91, 70, 54, 0.2);
+    }
+
+    .empty-icon { color: var(--red); }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--line);
+      border-radius: 3px;
+    }
+
+    /* 细线修订：描边收细、颜色放淡，保留手绘的不规则圆角 */
+    :root {
+      --line-ink: #917a63;
+      --line: #c9b79f;
+    }
+
+    .sidebar,
+    .detail-panel,
+    .card,
+    .modal,
+    .search-input,
+    .quick-input input,
+    .form-group input,
+    .form-group select,
+    .form-group textarea,
+    .add-btn,
+    .btn,
+    .toast {
+      border-width: 1px;
+      border-color: var(--line-ink);
+      box-shadow: 2px 2px 0 rgba(91, 70, 54, 0.08);
+    }
+
+    .item.active,
+    .flow-step.active,
+    .flow-num,
+    .next-box {
+      border-width: 1px;
+      border-color: var(--line-ink);
+    }
+
+    .status,
+    .tag,
+    .item .count {
+      border-width: 1px;
+    }
+
+    .card-footer { border-top-width: 1px; }
+    .flow-arrow { border-top-width: 1px; }
+    .flow-arrow::after { border-top-width: 1px; border-right-width: 1px; }
+
+    .add-btn:hover,
+    .btn:hover { box-shadow: 2px 2px 0 rgba(91, 70, 54, 0.18); }
+
+    .card:hover { box-shadow: 3px 4px 0 rgba(91, 70, 54, 0.09); }
+    .card.active { box-shadow: 2px 2px 0 rgba(194, 104, 88, 0.12); }
+
+    @media (max-width: 720px) {
+      .app {
+        flex-direction: column;
+        height: calc(100vh - 46px);
+        padding: 10px;
+        gap: 10px;
+        overflow-y: auto;
+      }
+
+      .sidebar {
+        width: 100%;
+        flex: 0 0 auto;
+        flex-direction: row;
+        align-items: flex-start;
+        gap: 12px;
+        max-height: none;
+        padding: 10px 12px;
+        overflow-x: auto;
+        overflow-y: visible;
+      }
+
+      .sidebar .group {
+        flex: 0 0 auto;
+        min-width: 115px;
+      }
+
+      .main-content {
+        flex: 0 0 auto;
+        min-height: 420px;
+        overflow: visible;
+      }
+
+      .main-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .toolbar {
+        width: 100%;
+      }
+
+      .search-input {
+        flex: 1;
+        width: auto;
+        min-width: 120px;
+      }
+
+      .status-filter {
+        max-width: 108px;
+        font-size: 12px;
+      }
+
+      .card-grid {
+        grid-template-columns: 1fr;
+        overflow: visible;
+        padding: 2px;
+      }
+
+      .flow-strip {
+        padding: 8px 10px;
+      }
+
+      .flow-label {
+        font-size: 12px;
+      }
+
+      .flow-arrow {
+        width: 10px;
+      }
+
+      .detail-panel {
+        order: 1;
+        width: 100%;
+        flex: 0 0 auto;
+        max-height: 45vh;
+      }
+
+      .main-content {
+        order: 2;
+      }
+
+      .quick-input {
+        height: 46px;
+        padding: 0 10px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 左侧侧边栏 -->
+    <div class="sidebar">
+      <div class="group" id="group-resource">
+        <div class="group-header" onclick="toggleGroup('resource')">
+          <span>资源</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="group-items">
+          <div class="item active" data-view="resource-all" onclick="switchView('resource-all')">全部 <span class="count" id="count-resource-all">0</span></div>
+          <div class="item" data-view="resource-web" onclick="switchView('resource-web')">网址工具 <span class="count" id="count-resource-web">0</span></div>
+          <div class="item" data-view="resource-note" onclick="switchView('resource-note')">想法笔记 <span class="count" id="count-resource-note">0</span></div>
+        </div>
+      </div>
+
+      <div class="group collapsed" id="group-goal">
+        <div class="group-header" onclick="toggleGroup('goal')">
+          <span>目标</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="group-items" style="max-height: 0;">
+          <div class="item" data-view="goal-active" onclick="switchView('goal-active')">进行中 <span class="count" id="count-goal-active">0</span></div>
+          <div class="item" data-view="goal-done" onclick="switchView('goal-done')">已完成 <span class="count" id="count-goal-done">0</span></div>
+          <div class="item" data-view="goal-paused" onclick="switchView('goal-paused')">搁置 <span class="count" id="count-goal-paused">0</span></div>
+        </div>
+      </div>
+
+      <div class="group" id="group-template">
+        <div class="group-header" onclick="toggleGroup('template')">
+          <span>沉淀</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="group-items">
+          <div class="item" data-view="template-all" onclick="switchView('template-all')">流程模板 <span class="count" id="count-template-all">0</span></div>
+        </div>
+      </div>
+
+      <div class="group" id="group-idea">
+        <div class="group-header" onclick="toggleGroup('idea')">
+          <span>收集箱</span>
+          <span class="arrow">▼</span>
+        </div>
+        <div class="group-items">
+          <div class="item" data-view="idea-all" onclick="switchView('idea-all')">想法库 <span class="count" id="count-idea-all">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中间主内容 -->
+    <div class="main-content">
+      <div class="main-header">
+        <div>
+          <div class="main-title" id="mainTitle">资源</div>
+          <div class="main-subtitle" id="mainSubtitle">收集网址、工具、想法，标注用途并绑定目标</div>
+        </div>
+        <div class="toolbar">
+          <span class="sync-badge" id="syncBadge">同步中…</span>
+          <span class="filter-chip" id="filterChip" style="display:none" onclick="clearLinkFilter()"></span>
+          <select class="status-filter" id="statusFilter" onchange="handleStatusFilter(this.value)" aria-label="状态筛选">
+            <option value="resource-all">全部状态</option>
+            <option value="resource-pending">待验证</option>
+            <option value="resource-available">可用</option>
+            <option value="resource-discard">废弃</option>
+          </select>
+          <input class="search-input" id="searchInput" type="search" placeholder="搜索…" oninput="handleSearch(this)">
+          <button class="add-btn" id="addBtn" onclick="openEditor()">+ 新建</button>
+        </div>
+      </div>
+      <div class="flow-strip" id="flowStrip"></div>
+      <div class="card-grid" id="cardGrid"></div>
+    </div>
+
+    <!-- 右侧详情 -->
+    <div class="detail-panel" id="detailPanel"></div>
+  </div>
+
+  <!-- 底部随手记 -->
+  <div class="quick-input">
+    <input type="text" id="quickNote" placeholder="随手记一个想法或链接，回车存到想法库" onkeydown="if(event.key==='Enter') saveQuickNote(this)">
+  </div>
+
+  <!-- 编辑弹窗 -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="modalTitle">新建</span>
+        <button class="modal-close" onclick="closeModal()" aria-label="关闭">×</button>
+      </div>
+      <form id="itemForm" onsubmit="submitForm(event)">
+        <div id="formFields"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'personal-workbench-v1';
+
+    const statusLabels = {
+      available: '可用', pending: '待验证', discard: '废弃',
+      active: '进行中', done: '已完成', paused: '搁置'
+    };
+
+    const typeNames = { resource: '资源', goal: '目标', template: '模板', idea: '想法' };
+
+    const seed = {
+      resources: [
+        { id: 'r1', title: '1688 货源检索页', desc: '按销量与复购率排序，先拿样再谈代发。', status: 'available', type: '网址', targetId: 'g1', url: 'https://www.1688.com', next: '筛选 3 家供应商，各拿 1 件样品' },
+        { id: 'r2', title: '视频号开店流程教程', desc: '资质到橱窗开通的步骤，保证金类目差异需再核对。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '核对保证金类目差异' },
+        { id: 'r3', title: '选题：相机配件蓝海切口', desc: '围绕「出门带什么配件」做场景化清单内容。', status: 'pending', type: '想法', targetId: 'g2', url: '', next: '按场景写 3 条清单标题' },
+        { id: 'r4', title: '竞品视频拆解提示词模板', desc: '固定六要素：画面、口播、钩子、卖点、节奏、评论区。', status: 'available', type: '笔记', targetId: 'g2', url: '', next: '拆解 1 条竞品，验证六要素' },
+        { id: 'r5', title: '本地素材归档目录', desc: '按项目 / 素材 / 成片三级存放，外拍先备份。', status: 'available', type: '工具', targetId: '', url: '', next: '把上周外拍素材归档并备份' },
+        { id: 'r6', title: '某剪辑效率工具', desc: '免费版导出带水印，暂不纳入可用清单。', status: 'discard', type: '工具', targetId: '', url: '', next: '' },
+        { id: 'r7', title: '把流程沉淀成可复用模板', desc: '完成目标后把步骤另存模板，下次直接套用。', status: 'pending', type: '想法', targetId: '', url: '', next: '复盘后另存为流程模板' },
+        { id: 'r8', title: '小红书店铺规则汇总', desc: '对比佣金与结算周期，先选一个主阵地跑通。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '对比佣金，先选一个平台试跑' }
+      ],
+      goals: [
+        { id: 'g1', title: '跑通一个配件带货小店', desc: '从选品、上架到第一单成交，走一遍完整闭环。', status: 'active', deadline: '2026-12-31', next: '完成第一个商品上架' },
+        { id: 'g2', title: '产出相机配件带货脚本', desc: '完成 3 条可直接开拍的脚本，每条控制在 60 秒。', status: 'active', deadline: '2026-12-20', next: '写完第 1 条脚本初稿' },
+        { id: 'g3', title: '搭建个人素材库', desc: '本地目录 + 备份规则已经跑通，转入维护。', status: 'done', deadline: '', next: '' }
+      ],
+      templates: [
+        { id: 't1', title: '竞品视频拆解流程', scene: '短视频选题', desc: '把对标账号的爆款拆成可复用的结构。', steps: '1. 收集 5 条同赛道爆款\n2. 逐条记录画面、口播、钩子、卖点、节奏、评论区\n3. 归纳共性结构\n4. 套用到自己的选题' },
+        { id: 't2', title: '新品上架检查清单', scene: '小店运营', desc: '上架前逐项确认，避免反复改页面。', steps: '1. 标题与关键词\n2. 主图与详情图\n3. 价格与库存\n4. 运费模板\n5. 客服话术' },
+        { id: 't3', title: '外拍素材归档流程', scene: '素材管理', desc: '拍完立刻归档，减少后期找素材的时间。', steps: '1. 相机卡导入本地项目目录\n2. 云端备份一份\n3. 按 素材 / 成片 分级\n4. 标记可用片段' },
+        { id: 't4', title: '一周复盘模板', scene: '个人管理', desc: '每周固定回答四个问题。', steps: '1. 本周完成了什么\n2. 卡在哪里\n3. 下周只保留哪三件事\n4. 有什么可以沉淀成模板', next: '周日晚按模板复盘一次' }
+      ],
+      ideas: [
+        { id: 'i1', title: '把选品过程拍成一条 vlog', content: '把 1688 拿样的过程拍成一条 vlog，顺便测试账号方向。', createdAt: '2026-12-08T10:00:00.000Z' },
+        { id: 'i2', title: '先跑一个平台', content: '视频号和小红书先选一个主阵地跑通，不要同时铺开。', createdAt: '2026-12-09T08:30:00.000Z' }
+      ]
+    };
+
+    const views = {
+      'resource-all': { group: 'resource', type: 'resource', title: '资源', subtitle: '收集网址、工具、想法，标注用途并绑定目标', filter: () => true },
+      'resource-web': { group: 'resource', type: 'resource', title: '网址工具', subtitle: '常用的网址与工具，按可用性筛选', filter: r => ['网址', '工具'].includes(r.type) },
+      'resource-note': { group: 'resource', type: 'resource', title: '想法笔记', subtitle: '零散的想法和笔记，验证后再转正式资源', filter: r => ['想法', '笔记'].includes(r.type) },
+      'resource-pending': { group: 'resource', type: 'resource', title: '待验证', subtitle: '还不确定是否有用，用完记得回到这里更新状态', filter: r => r.status === 'pending' },
+      'resource-available': { group: 'resource', type: 'resource', title: '可用', subtitle: '已经验证过的资源，可以直接复用', filter: r => r.status === 'available' },
+      'resource-discard': { group: 'resource', type: 'resource', title: '废弃', subtitle: '验证后决定不用的资源，留作记录', filter: r => r.status === 'discard' },
+      'goal-active': { group: 'goal', type: 'goal', title: '目标', subtitle: '正在推进的目标，资源可以绑定到具体目标上', filter: g => g.status === 'active' },
+      'goal-done': { group: 'goal', type: 'goal', title: '目标 · 已完成', subtitle: '完成的目标，别忘了把流程沉淀成模板', filter: g => g.status === 'done' },
+      'goal-paused': { group: 'goal', type: 'goal', title: '目标 · 搁置', subtitle: '暂时放一放的目标', filter: g => g.status === 'paused' },
+      'template-all': { group: 'template', type: 'template', title: '沉淀', subtitle: '把跑通的流程存成模板，下次直接套用', filter: () => true },
+      'idea-all': { group: 'idea', type: 'idea', title: '想法库', subtitle: '随手记下的念头都在这里，可以转成资源继续跟进', filter: () => true }
+    };
+
+    const fieldDefs = {
+      resource: [
+        { key: 'title', label: '标题', control: 'text', required: true },
+        { key: 'type', label: '类型', control: 'select', options: ['网址', '工具', '想法', '笔记'] },
+        { key: 'status', label: '状态', control: 'select', options: [{ value: 'available', label: '可用' }, { value: 'pending', label: '待验证' }, { value: 'discard', label: '废弃' }] },
+        { key: 'desc', label: '说明', control: 'textarea' },
+        { key: 'next', label: '下一步行动（可选）', control: 'text', placeholder: '例如：先拿 3 家样品' },
+        { key: 'targetId', label: '关联目标', control: 'goalSelect' },
+        { key: 'url', label: '链接（可选）', control: 'url', placeholder: 'https://…' }
+      ],
+      goal: [
+        { key: 'title', label: '标题', control: 'text', required: true },
+        { key: 'desc', label: '说明', control: 'textarea' },
+        { key: 'status', label: '状态', control: 'select', options: [{ value: 'active', label: '进行中' }, { value: 'done', label: '已完成' }, { value: 'paused', label: '搁置' }] },
+        { key: 'deadline', label: '截止日期（可选）', control: 'date' },
+        { key: 'next', label: '下一步行动（可选）', control: 'text', placeholder: '例如：完成第 1 条脚本' }
+      ],
+      template: [
+        { key: 'title', label: '标题', control: 'text', required: true },
+        { key: 'scene', label: '适用场景', control: 'text', placeholder: '例如：短视频选题' },
+        { key: 'desc', label: '说明', control: 'textarea' },
+        { key: 'steps', label: '步骤', control: 'textarea', placeholder: '一行一步' },
+        { key: 'next', label: '下一步行动（可选）', control: 'text', placeholder: '例如：下次套用这个模板' }
+      ],
+      idea: [
+        { key: 'title', label: '标题', control: 'text', required: true },
+        { key: 'content', label: '内容', control: 'textarea', required: true }
+      ]
+    };
+
+    let state = null;
+    let lastSynced = '';
+    let currentView = 'resource-all';
+    let currentSelection = { type: 'resource', id: 'r1' };
+    let searchQuery = '';
+    let linkFilter = null;
+    let editing = null;
+    let toastTimer = null;
+
+    function uid() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (['resources', 'goals', 'templates', 'ideas'].every(k => Array.isArray(data[k]))) return data;
+        }
+      } catch (e) {
+        // 本地存储不可用时退回示例数据
+      }
+      return JSON.parse(JSON.stringify(seed));
+    }
+
+    function isValidData(data) {
+      return data && ['resources', 'goals', 'templates', 'ideas'].every(key => Array.isArray(data[key]));
+    }
+
+    function setSyncStatus(text) {
+      const badge = document.getElementById('syncBadge');
+      if (badge) badge.textContent = text;
+    }
+
+    function persist() {
+      const raw = JSON.stringify(state);
+      try {
+        localStorage.setItem(STORAGE_KEY, raw);
+      } catch (e) {
+        // 本地缓存不可用时仍尝试同步到服务
+      }
+      setSyncStatus('同步中…');
+      fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: raw
+      }).then(response => {
+        if (response.ok) {
+          lastSynced = raw;
+          setSyncStatus('已同步');
+        } else {
+          setSyncStatus('同步失败');
+        }
+      }).catch(() => {
+        setSyncStatus('离线 · 本地保存');
+      });
+    }
+
+    function startPolling() {
+      setInterval(async () => {
+        if (document.getElementById('modalBackdrop').classList.contains('show')) return;
+        try {
+          const response = await fetch('/api/data', { cache: 'no-store' });
+          if (!response.ok) return;
+          const data = await response.json();
+          const raw = JSON.stringify(data);
+          if (!isValidData(data) || raw === lastSynced) return;
+          state = data;
+          lastSynced = raw;
+          try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) {}
+          currentSelection = { type: views[currentView].type, id: null };
+          renderAll();
+          setSyncStatus('已同步');
+          showToast('已同步其他设备的修改');
+        } catch (e) {
+          // 服务暂不可用时保持本地数据
+        }
+      }, 4000);
+    }
+
+    async function initState() {
+      try {
+        const response = await fetch('/api/data', { cache: 'no-store' });
+        if (response.ok) {
+          const data = await response.json();
+          if (isValidData(data)) {
+            state = data;
+            lastSynced = JSON.stringify(data);
+            try { localStorage.setItem(STORAGE_KEY, lastSynced); } catch (e) {}
+            setSyncStatus('已同步');
+          }
+        }
+      } catch (e) {
+        // 离线时使用本地缓存
+      }
+      if (!state) {
+        state = loadState();
+        setSyncStatus('离线 · 本地保存');
+      }
+      if (!lastSynced) persist();
+      currentSelection = { type: views[currentView].type, id: null };
+      renderAll();
+      startPolling();
+    }
+
+    function escapeHtml(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[ch]);
+    }
+
+    function safeUrl(url) {
+      try {
+        const parsed = new URL(url);
+        return ['http:', 'https:'].includes(parsed.protocol) ? escapeHtml(parsed.href) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    function findItem(type, id) {
+      return state[type + 's'].find(item => item.id === id);
+    }
+
+    function findGoal(id) {
+      return state.goals.find(goal => goal.id === id);
+    }
+
+    function getVisibleItems() {
+      const view = views[currentView];
+      let list = state[view.type + 's'].filter(view.filter);
+      if (view.type === 'resource' && linkFilter) {
+        list = list.filter(item => item.targetId === linkFilter.id);
+      }
+      const query = searchQuery.trim().toLowerCase();
+      if (query) list = list.filter(item => JSON.stringify(item).toLowerCase().includes(query));
+      return list;
+    }
+
+    function updateCounts() {
+      const counts = {
+        'resource-all': state.resources.length,
+        'resource-web': state.resources.filter(r => ['网址', '工具'].includes(r.type)).length,
+        'resource-note': state.resources.filter(r => ['想法', '笔记'].includes(r.type)).length,
+        'resource-pending': state.resources.filter(r => r.status === 'pending').length,
+        'resource-available': state.resources.filter(r => r.status === 'available').length,
+        'goal-active': state.goals.filter(g => g.status === 'active').length,
+        'goal-done': state.goals.filter(g => g.status === 'done').length,
+        'goal-paused': state.goals.filter(g => g.status === 'paused').length,
+        'template-all': state.templates.length,
+        'idea-all': state.ideas.length
+      };
+      Object.keys(counts).forEach(key => {
+        const el = document.getElementById('count-' + key);
+        if (el) el.textContent = counts[key];
+      });
+      document.querySelectorAll('.group:not(.collapsed) .group-items').forEach(el => {
+        el.style.maxHeight = el.scrollHeight + 'px';
+      });
+    }
+
+    function renderNav() {
+      const statusViews = ['resource-pending', 'resource-available', 'resource-discard'];
+      const activeView = statusViews.includes(currentView) ? 'resource-all' : currentView;
+      document.querySelectorAll('.item').forEach(el => {
+        el.classList.toggle('active', el.dataset.view === activeView);
+      });
+    }
+
+    function renderFlow() {
+      const total = state.resources.length;
+      const available = state.resources.filter(r => r.status === 'available').length;
+      const linked = state.resources.filter(r => !!r.targetId).length;
+      const steps = [
+        { key: 'resource-all', label: '收集', count: total },
+        { key: 'resource-pending', label: '验证', count: state.resources.filter(r => r.status === 'pending').length },
+        { key: 'goal-active', label: '绑定目标', count: linked },
+        { key: 'template-all', label: '沉淀复用', count: state.templates.length }
+      ];
+      const activeStep = currentView.startsWith('goal-') ? 2
+        : currentView === 'template-all' ? 3
+        : currentView === 'resource-pending' || currentView === 'resource-available' ? 1 : 0;
+      document.getElementById('flowStrip').innerHTML = steps.map((step, index) => `
+        ${index ? '<span class="flow-arrow">›</span>' : ''}
+        <div class="flow-step ${index === activeStep ? 'active' : ''}" style="animation-delay: ${index * 45}ms" onclick="switchView('${step.key}')">
+          <span class="flow-num">${index + 1}</span>
+          <span class="flow-label">${step.label}</span>
+          <span class="flow-count">${step.count}</span>
+        </div>
+      `).join('') + `<span class="flow-note">已验证 ${available}/${total} · 已绑定 ${linked}/${total}</span>`;
+    }
+
+    function cardHtml(item, type, index) {
+      const active = currentSelection.type === type && currentSelection.id === item.id;
+      let title, desc, footer;
+      if (type === 'resource') {
+        const goal = findGoal(item.targetId);
+        title = escapeHtml(item.title);
+        desc = escapeHtml(item.desc || '暂无说明');
+        footer = `
+          <span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span>
+          <span class="tag">${escapeHtml(item.type || '未分类')}</span>
+          ${goal ? `<span class="link-target" onclick="event.stopPropagation(); viewGoal('${goal.id}')">→ ${escapeHtml(goal.title)}</span>` : ''}
+          ${safeUrl(item.url) ? `<a class="card-link" href="${safeUrl(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">打开 ↗</a>` : ''}
+        `;
+      } else if (type === 'goal') {
+        const linked = state.resources.filter(r => r.targetId === item.id).length;
+        title = escapeHtml(item.title);
+        desc = escapeHtml(item.desc || '暂无说明');
+        footer = `
+          <span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span>
+          ${item.deadline ? `<span class="tag">${escapeHtml(item.deadline)} 截止</span>` : ''}
+          <span class="tag">${linked} 个关联资源</span>
+        `;
+      } else if (type === 'template') {
+        title = escapeHtml(item.title);
+        desc = escapeHtml(item.desc || '暂无说明');
+        footer = `
+          ${item.scene ? `<span class="tag">${escapeHtml(item.scene)}</span>` : ''}
+          <span class="tag">${(item.steps || '').split('\n').filter(Boolean).length} 个步骤</span>
+        `;
+      } else {
+        title = escapeHtml(item.title || (item.content || '').slice(0, 24));
+        desc = escapeHtml(item.content || '');
+        footer = `<span class="tag">${escapeHtml((item.createdAt || '').slice(0, 10) || '未记录时间')}</span>`;
+      }
+      const nextHtml = type !== 'idea' && item.next
+        ? `<div class="card-next">✎ ${escapeHtml(item.next)}</div>` : '';
+      return `
+        <div class="card ${active ? 'active' : ''}" style="animation-delay: ${Math.min(index, 8) * 35}ms" onclick="selectItem('${item.id}')">
+          <div class="card-title">${title}</div>
+          <div class="card-desc">${desc}</div>
+          ${nextHtml}
+          <div class="card-footer">${footer}</div>
+        </div>
+      `;
+    }
+
+    function renderMain() {
+      const view = views[currentView];
+      const list = getVisibleItems();
+      if (currentSelection.type !== view.type || !list.some(item => item.id === currentSelection.id)) {
+        currentSelection = { type: view.type, id: list.length ? list[0].id : null };
+      }
+
+      document.getElementById('mainTitle').textContent = view.title;
+      document.getElementById('mainSubtitle').textContent = view.subtitle;
+      document.getElementById('searchInput').placeholder = '搜索' + view.title + '…';
+      document.getElementById('addBtn').textContent = '+ 新建' + typeNames[view.type];
+
+      const statusSelect = document.getElementById('statusFilter');
+      statusSelect.style.display = view.type === 'resource' ? '' : 'none';
+      statusSelect.value = ['resource-pending', 'resource-available', 'resource-discard'].includes(currentView)
+        ? currentView : 'resource-all';
+
+      const chip = document.getElementById('filterChip');
+      if (view.type === 'resource' && linkFilter) {
+        const goal = findGoal(linkFilter.id);
+        chip.textContent = '仅看：' + (goal ? goal.title : '已删除的目标') + ' ×';
+        chip.style.display = 'inline-block';
+      } else {
+        chip.style.display = 'none';
+      }
+
+      const grid = document.getElementById('cardGrid');
+      grid.innerHTML = list.length
+        ? list.map((item, index) => cardHtml(item, view.type, index)).join('')
+        : `<div class="empty-state"><span class="empty-icon">◌</span>这里还没有内容<br>先记一条想法，再验证、绑定目标，最后沉淀成模板</div>`;
+    }
+
+    function renderDetail() {
+      const panel = document.getElementById('detailPanel');
+      const item = currentSelection.id ? findItem(currentSelection.type, currentSelection.id) : null;
+      if (!item) {
+        panel.innerHTML = `<div class="detail-content"><div class="detail-title">未选中内容</div><div class="detail-value">从左侧卡片中选择一条查看详情。</div></div>`;
+        return;
+      }
+
+      let body = '';
+      let actions = '';
+      let nextBox = '';
+      if (currentSelection.type !== 'idea' && item.next) {
+        nextBox = `<div class="next-box"><div class="detail-label">下一步行动</div><div class="detail-value">${escapeHtml(item.next)}</div><div class="next-actions"><button class="btn btn-primary" onclick="completeNext()">✓ 完成下一步</button></div></div>`;
+      }
+      if (currentSelection.type === 'resource') {
+        const goal = findGoal(item.targetId);
+        const url = safeUrl(item.url);
+        body = `
+          <div class="detail-section"><div class="detail-label">类型</div><div class="detail-value">${escapeHtml(item.type || '未分类')}</div></div>
+          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
+          <div class="detail-row">
+            <div class="detail-section"><div class="detail-label">状态</div><div class="detail-value"><span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span></div></div>
+            <div class="detail-section"><div class="detail-label">关联目标</div><div class="detail-value ${goal ? 'clickable' : ''}" ${goal ? `onclick="viewGoal('${goal.id}')"` : ''}>${goal ? escapeHtml(goal.title) : '无'}</div></div>
+          </div>
+          ${url ? `<div class="detail-section"><div class="detail-label">链接</div><div class="detail-value"><a href="${url}" target="_blank" rel="noopener" style="color:#4a7cff">${url} ↗</a></div></div>` : ''}
+        `;
+        actions = `
+          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
+          ${goal ? `<button class="btn btn-primary" onclick="viewGoal('${goal.id}')">查看目标</button>` : `<button class="btn btn-primary" onclick="openEditor()">关联目标</button>`}
+          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
+        `;
+      } else if (currentSelection.type === 'goal') {
+        const linked = state.resources.filter(r => r.targetId === item.id).length;
+        body = `
+          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
+          <div class="detail-row">
+            <div class="detail-section"><div class="detail-label">状态</div><div class="detail-value"><span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span></div></div>
+            <div class="detail-section"><div class="detail-label">截止日期</div><div class="detail-value">${escapeHtml(item.deadline || '未设置')}</div></div>
+          </div>
+          <div class="detail-section"><div class="detail-label">关联资源</div><div class="detail-value ${linked ? 'clickable' : ''}" ${linked ? `onclick="viewLinkedResources('${item.id}')"` : ''}>${linked} 个${linked ? ' · 点击查看' : ''}</div></div>
+        `;
+        actions = `
+          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
+          <button class="btn btn-primary" onclick="viewLinkedResources('${item.id}')">关联资源</button>
+          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
+        `;
+      } else if (currentSelection.type === 'template') {
+        body = `
+          <div class="detail-section"><div class="detail-label">适用场景</div><div class="detail-value">${escapeHtml(item.scene || '未标注')}</div></div>
+          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
+          <div class="detail-section"><div class="detail-label">步骤</div><div class="detail-value"><pre>${escapeHtml(item.steps || '暂无步骤')}</pre></div></div>
+        `;
+        actions = `
+          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
+          <button class="btn btn-primary" onclick="copyTemplate('${item.id}')">复制步骤</button>
+          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
+        `;
+      } else {
+        body = `
+          <div class="detail-section"><div class="detail-label">内容</div><div class="detail-value">${escapeHtml(item.content || '')}</div></div>
+          <div class="detail-section"><div class="detail-label">记录时间</div><div class="detail-value">${escapeHtml((item.createdAt || '').replace('T', ' ').slice(0, 16) || '未记录')}</div></div>
+        `;
+        actions = `
+          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
+          <button class="btn btn-primary" onclick="ideaToResource('${item.id}')">转为资源</button>
+          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
+        `;
+      }
+      panel.innerHTML = `<div class="detail-content"><div class="detail-title">${escapeHtml(item.title || (item.content || '').slice(0, 24))}</div>${nextBox}${body}<div class="detail-actions">${actions}</div></div>`;
+    }
+
+    function completeNext() {
+      const item = currentSelection.id && findItem(currentSelection.type, currentSelection.id);
+      if (!item || !item.next) return;
+      item.next = '';
+      persist();
+      renderAll();
+      showToast('下一步已完成 · 记得把流程沉淀成模板');
+    }
+
+    function renderAll() {
+      updateCounts();
+      renderNav();
+      renderFlow();
+      renderMain();
+      renderDetail();
+    }
+
+    function switchView(viewKey) {
+      currentView = viewKey;
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      if (!views[viewKey].filter || views[viewKey].type !== 'resource') linkFilter = null;
+      const group = document.getElementById('group-' + views[viewKey].group);
+      if (group && group.classList.contains('collapsed')) toggleGroup(views[viewKey].group, false);
+      renderAll();
+    }
+
+    function revealDetailOnMobile() {
+      if (window.innerWidth <= 720) {
+        document.getElementById('detailPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function selectItem(id) {
+      currentSelection = { type: views[currentView].type, id };
+      renderMain();
+      renderDetail();
+      revealDetailOnMobile();
+    }
+
+    function toggleGroup(name, navigate = true) {
+      const group = document.getElementById('group-' + name);
+      const items = group.querySelector('.group-items');
+      const willExpand = group.classList.contains('collapsed');
+
+      // 资源与目标互斥展开
+      if (willExpand && (name === 'resource' || name === 'goal')) {
+        collapseGroup(name === 'resource' ? 'goal' : 'resource');
+      }
+      if (willExpand) {
+        group.classList.remove('collapsed');
+        items.style.maxHeight = items.scrollHeight + 'px';
+        if (navigate) {
+          const primaryView = {
+            resource: 'resource-all',
+            goal: 'goal-active',
+            template: 'template-all',
+            idea: 'idea-all'
+          }[name];
+          if (primaryView) switchView(primaryView);
+        }
+      } else {
+        group.classList.add('collapsed');
+        items.style.maxHeight = '0px';
+      }
+    }
+
+    function collapseGroup(name) {
+      const group = document.getElementById('group-' + name);
+      const items = group.querySelector('.group-items');
+      group.classList.add('collapsed');
+      items.style.maxHeight = '0px';
+    }
+
+    function handleStatusFilter(value) {
+      switchView(value);
+    }
+
+    function handleSearch(input) {
+      searchQuery = input.value;
+      renderAll();
+    }
+
+    function viewGoal(id) {
+      const goal = findGoal(id);
+      if (!goal) return;
+      linkFilter = null;
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      currentView = 'goal-' + (goal.status || 'active');
+      if (!views[currentView]) currentView = 'goal-active';
+      currentSelection = { type: 'goal', id };
+      const group = document.getElementById('group-goal');
+      if (group.classList.contains('collapsed')) toggleGroup('goal');
+      renderAll();
+      revealDetailOnMobile();
+    }
+
+    function viewLinkedResources(id) {
+      const goal = findGoal(id);
+      if (!goal) return;
+      currentView = 'resource-all';
+      linkFilter = { id };
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      currentSelection = { type: 'resource', id: null };
+      const group = document.getElementById('group-resource');
+      if (group.classList.contains('collapsed')) toggleGroup('resource');
+      renderAll();
+      revealDetailOnMobile();
+    }
+
+    function clearLinkFilter() {
+      linkFilter = null;
+      renderAll();
+    }
+
+    async function copyTemplate(id) {
+      const template = findItem('template', id);
+      if (!template) return;
+      try {
+        await navigator.clipboard.writeText(template.steps || '');
+        showToast('步骤已复制');
+      } catch (e) {
+        showToast('复制失败，请手动选中步骤文本');
+      }
+    }
+
+    function ideaToResource(id) {
+      const idea = findItem('idea', id);
+      if (!idea) return;
+      openEditor('resource', null, { title: idea.title, type: '想法', status: 'pending', desc: idea.content, targetId: '', url: '' });
+    }
+
+    function fieldHtml(field, value) {
+      const label = `<label class="form-label">${escapeHtml(field.label)}</label>`;
+      const val = value == null ? '' : value;
+      if (field.control === 'textarea') {
+        return `<div class="form-group">${label}<textarea name="${field.key}" rows="4" placeholder="${escapeHtml(field.placeholder || '')}" ${field.required ? 'required' : ''}>${escapeHtml(val)}</textarea></div>`;
+      }
+      if (field.control === 'select' || field.control === 'goalSelect') {
+        let options;
+        if (field.control === 'goalSelect') {
+          options = [{ value: '', label: '无' }].concat(state.goals.map(g => ({ value: g.id, label: g.title })));
+        } else {
+          options = field.options;
+        }
+        const optionHtml = options.map(option => {
+          const v = typeof option === 'string' ? option : option.value;
+          const text = typeof option === 'string' ? option : option.label;
+          return `<option value="${escapeHtml(v)}" ${String(val) === String(v) ? 'selected' : ''}>${escapeHtml(text)}</option>`;
+        }).join('');
+        return `<div class="form-group">${label}<select name="${field.key}">${optionHtml}</select></div>`;
+      }
+      return `<div class="form-group">${label}<input type="${field.control}" name="${field.key}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder || '')}" ${field.required ? 'required' : ''}></div>`;
+    }
+
+    function openEditor(type, id, prefill) {
+      const itemType = type || views[currentView].type;
+      editing = { type: itemType, id: id || null };
+      const current = id ? findItem(itemType, id) : null;
+      const source = prefill || current || {};
+      const defaults = {
+        resource: { type: '网址', status: 'pending', targetId: '', url: '', desc: '', next: '' },
+        goal: { status: 'active', deadline: '', desc: '', next: '' },
+        template: { scene: '', desc: '', steps: '', next: '' },
+        idea: { title: '', content: '' }
+      };
+      const values = Object.assign({}, defaults[itemType], source);
+      document.getElementById('modalTitle').textContent = (id ? '编辑' : '新建') + typeNames[itemType];
+      document.getElementById('formFields').innerHTML = fieldDefs[itemType]
+        .map(field => fieldHtml(field, values[field.key])).join('');
+      document.getElementById('modalBackdrop').classList.add('show');
+      const firstInput = document.querySelector('#formFields input, #formFields textarea');
+      if (firstInput) firstInput.focus();
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.remove('show');
+      editing = null;
+    }
+
+    function submitForm(event) {
+      event.preventDefault();
+      if (!editing) return;
+      const type = editing.type;
+      const id = editing.id;
+      const formData = new FormData(event.target);
+      const values = {};
+      fieldDefs[type].forEach(field => { values[field.key] = String(formData.get(field.key) || '').trim(); });
+
+      if (id) {
+        const item = findItem(type, id);
+        if (item) Object.assign(item, values);
+      } else {
+        const item = Object.assign({ id: uid() }, values);
+        if (type === 'idea') item.createdAt = new Date().toISOString();
+        state[type + 's'].unshift(item);
+        currentSelection = { type, id: item.id };
+      }
+      persist();
+      closeModal();
+      renderAll();
+      showToast(id ? '已保存修改' : '已新建' + typeNames[type]);
+    }
+
+    function deleteItem() {
+      const type = currentSelection.type;
+      const id = currentSelection.id;
+      const item = id && findItem(type, id);
+      if (!item) return;
+      if (!confirm('确定删除「' + (item.title || '这条想法') + '」吗？此操作不可撤销。')) return;
+
+      state[type + 's'] = state[type + 's'].filter(entry => entry.id !== id);
+      if (type === 'goal') {
+        state.resources.forEach(resource => {
+          if (resource.targetId === id) resource.targetId = '';
+        });
+        if (linkFilter && linkFilter.id === id) linkFilter = null;
+      }
+      persist();
+      renderAll();
+      showToast('已删除');
+    }
+
+    function saveQuickNote(input) {
+      const text = input.value.trim();
+      if (!text) return;
+      state.ideas.unshift({
+        id: uid(),
+        title: text.slice(0, 24),
+        content: text,
+        createdAt: new Date().toISOString()
+      });
+      input.value = '';
+      persist();
+      if (currentView === 'idea-all') {
+        currentSelection = { type: 'idea', id: state.ideas[0].id };
+        renderAll();
+      } else {
+        updateCounts();
+      }
+      showToast('已存到想法库');
+    }
+
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeModal();
+    });
+
+    initState().then(() => {
+      document.querySelectorAll('.group:not(.collapsed) .group-items').forEach(el => {
+        el.style.maxHeight = el.scrollHeight + 'px';
+      });
+    });
+  </script>
+</body>
+</html>
