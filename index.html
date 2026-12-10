@@ -4,6 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>资源目标工作台</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23f6efe1'/%3E%3Ccircle cx='24' cy='26' r='10' fill='%23c26858'/%3E%3Ccircle cx='42' cy='40' r='8' fill='%237c957d'/%3E%3C/svg%3E">
+  <meta property="og:title" content="资源目标工作台">
+  <meta property="og:description" content="收集网址、工具与想法，绑定目标并跟进下一步行动。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://7a177a80.personal-workbench-3v1.pages.dev">
+  <link rel="canonical" href="https://7a177a80.personal-workbench-3v1.pages.dev">
   <style>
     * {
       margin: 0;
@@ -1260,9 +1266,36 @@
         padding: 0 10px 10px;
       }
     }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      background: var(--paper-2);
+      color: var(--ink);
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line-ink);
+      z-index: 100;
+      font-size: 13px;
+    }
+
+    .skip-link:focus {
+      position: fixed;
+      left: 16px;
+      top: 12px;
+    }
+
+    .btn:disabled,
+    .status-filter:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
   </style>
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <div class="app">
     <!-- 左侧侧边栏 -->
     <div class="sidebar">
@@ -1272,8 +1305,7 @@
           <span class="arrow">▼</span>
         </div>
         <div class="group-items">
-          <div class="item active" data-view="resource-all" onclick="switchView('resource-all')">全部 <span class="count" id="count-resource-all">0</span></div>
-          <div class="item" data-view="resource-web" onclick="switchView('resource-web')">网址工具 <span class="count" id="count-resource-web">0</span></div>
+          <div class="item active" data-view="resource-web" onclick="switchView('resource-web')">网址工具 <span class="count" id="count-resource-web">0</span></div>
           <div class="item" data-view="resource-note" onclick="switchView('resource-note')">想法笔记 <span class="count" id="count-resource-note">0</span></div>
         </div>
       </div>
@@ -1290,16 +1322,6 @@
         </div>
       </div>
 
-      <div class="group" id="group-template">
-        <div class="group-header" onclick="toggleGroup('template')">
-          <span>沉淀</span>
-          <span class="arrow">▼</span>
-        </div>
-        <div class="group-items">
-          <div class="item" data-view="template-all" onclick="switchView('template-all')">流程模板 <span class="count" id="count-template-all">0</span></div>
-        </div>
-      </div>
-
       <div class="group" id="group-idea">
         <div class="group-header" onclick="toggleGroup('idea')">
           <span>收集箱</span>
@@ -1312,7 +1334,7 @@
     </div>
 
     <!-- 中间主内容 -->
-    <div class="main-content">
+    <div class="main-content" id="main">
       <div class="main-header">
         <div>
           <div class="main-title" id="mainTitle">资源</div>
@@ -1322,7 +1344,7 @@
           <span class="sync-badge" id="syncBadge">同步中…</span>
           <span class="filter-chip" id="filterChip" style="display:none" onclick="clearLinkFilter()"></span>
           <select class="status-filter" id="statusFilter" onchange="handleStatusFilter(this.value)" aria-label="状态筛选">
-            <option value="resource-all">全部状态</option>
+            <option value="" disabled selected hidden>按状态筛选</option>
             <option value="resource-pending">待验证</option>
             <option value="resource-available">可用</option>
             <option value="resource-discard">废弃</option>
@@ -1371,23 +1393,25 @@
       active: '进行中', done: '已完成', paused: '搁置'
     };
 
-    const typeNames = { resource: '资源', goal: '目标', template: '模板', idea: '想法' };
+    const typeNames = { resource: '资源', goal: '目标' };
 
     const seed = {
       resources: [
-        { id: 'r1', title: '1688 货源检索页', desc: '按销量与复购率排序，先拿样再谈代发。', status: 'available', type: '网址', targetId: 'g1', url: 'https://www.1688.com', next: '筛选 3 家供应商，各拿 1 件样品' },
-        { id: 'r2', title: '视频号开店流程教程', desc: '资质到橱窗开通的步骤，保证金类目差异需再核对。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '核对保证金类目差异' },
-        { id: 'r3', title: '选题：相机配件蓝海切口', desc: '围绕「出门带什么配件」做场景化清单内容。', status: 'pending', type: '想法', targetId: 'g2', url: '', next: '按场景写 3 条清单标题' },
-        { id: 'r4', title: '竞品视频拆解提示词模板', desc: '固定六要素：画面、口播、钩子、卖点、节奏、评论区。', status: 'available', type: '笔记', targetId: 'g2', url: '', next: '拆解 1 条竞品，验证六要素' },
-        { id: 'r5', title: '本地素材归档目录', desc: '按项目 / 素材 / 成片三级存放，外拍先备份。', status: 'available', type: '工具', targetId: '', url: '', next: '把上周外拍素材归档并备份' },
-        { id: 'r6', title: '某剪辑效率工具', desc: '免费版导出带水印，暂不纳入可用清单。', status: 'discard', type: '工具', targetId: '', url: '', next: '' },
-        { id: 'r7', title: '把流程沉淀成可复用模板', desc: '完成目标后把步骤另存模板，下次直接套用。', status: 'pending', type: '想法', targetId: '', url: '', next: '复盘后另存为流程模板' },
-        { id: 'r8', title: '小红书店铺规则汇总', desc: '对比佣金与结算周期，先选一个主阵地跑通。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '对比佣金，先选一个平台试跑' }
+        { id: 'r1', title: '1688 货源检索页', desc: '按销量与复购率排序，先拿样再谈代发。', status: 'available', type: '网址', targetId: 'g1', url: 'https://www.1688.com', next: '筛选 3 家供应商，各拿 1 件样品', createdAt: '2026-12-05T09:20:00.000Z' },
+        { id: 'r2', title: '视频号开店流程教程', desc: '资质到橱窗开通的步骤，保证金类目差异需再核对。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '核对保证金类目差异', createdAt: '2026-12-06T10:00:00.000Z' },
+        { id: 'r3', title: '选题：相机配件蓝海切口', desc: '围绕「出门带什么配件」做场景化清单内容。', status: 'pending', type: '想法', targetId: 'g2', url: '', next: '按场景写 3 条清单标题', createdAt: '2026-12-06T14:30:00.000Z' },
+        { id: 'r4', title: '竞品视频拆解提示词模板', desc: '固定六要素：画面、口播、钩子、卖点、节奏、评论区。', status: 'available', type: '笔记', targetId: 'g2', url: '', next: '拆解 1 条竞品，验证六要素', createdAt: '2026-12-07T11:00:00.000Z' },
+        { id: 'r5', title: '本地素材归档目录', desc: '按项目 / 素材 / 成片三级存放，外拍先备份。', status: 'available', type: '工具', targetId: '', url: '', next: '把上周外拍素材归档并备份', createdAt: '2026-12-07T16:00:00.000Z' },
+        { id: 'r6', title: '某剪辑效率工具', desc: '免费版导出带水印，暂不纳入可用清单。', status: 'discard', type: '工具', targetId: '', url: '', next: '', createdAt: '2026-12-08T10:00:00.000Z' },
+        { id: 'r7', title: '把流程沉淀成可复用模板', desc: '完成目标后把步骤另存模板，下次直接套用。', status: 'pending', type: '想法', targetId: '', url: '', next: '复盘后另存为流程模板', createdAt: '2026-12-08T15:00:00.000Z' },
+        { id: 'r8', title: '小红书店铺规则汇总', desc: '对比佣金与结算周期，先选一个主阵地跑通。', status: 'pending', type: '网址', targetId: 'g1', url: '', next: '对比佣金，先选一个平台试跑', createdAt: '2026-12-09T09:00:00.000Z' },
+        { id: 'i1', title: '把选品过程拍成一条 vlog', desc: '把 1688 拿样的过程拍成一条 vlog，顺便测试账号方向。', status: 'pending', type: '想法', targetId: '', url: '', next: '', createdAt: '2026-12-08T10:00:00.000Z' },
+        { id: 'i2', title: '先跑一个平台', desc: '视频号和小红书先选一个主阵地跑通，不要同时铺开。', status: 'pending', type: '想法', targetId: '', url: '', next: '', createdAt: '2026-12-09T08:30:00.000Z' }
       ],
       goals: [
-        { id: 'g1', title: '跑通一个配件带货小店', desc: '从选品、上架到第一单成交，走一遍完整闭环。', status: 'active', deadline: '2026-12-31', next: '完成第一个商品上架' },
-        { id: 'g2', title: '产出相机配件带货脚本', desc: '完成 3 条可直接开拍的脚本，每条控制在 60 秒。', status: 'active', deadline: '2026-12-20', next: '写完第 1 条脚本初稿' },
-        { id: 'g3', title: '搭建个人素材库', desc: '本地目录 + 备份规则已经跑通，转入维护。', status: 'done', deadline: '', next: '' }
+        { id: 'g1', title: '跑通一个配件带货小店', desc: '从选品、上架到第一单成交，走一遍完整闭环。', status: 'active', deadline: '2026-12-31', next: '完成第一个商品上架', createdAt: '2026-12-05T09:00:00.000Z' },
+        { id: 'g2', title: '产出相机配件带货脚本', desc: '完成 3 条可直接开拍的脚本，每条控制在 60 秒。', status: 'active', deadline: '2026-12-20', next: '写完第 1 条脚本初稿', createdAt: '2026-12-06T09:00:00.000Z' },
+        { id: 'g3', title: '搭建个人素材库', desc: '本地目录 + 备份规则已经跑通，转入维护。', status: 'done', deadline: '', next: '', createdAt: '2026-12-05T08:00:00.000Z' }
       ],
       templates: [
         { id: 't1', title: '竞品视频拆解流程', scene: '短视频选题', desc: '把对标账号的爆款拆成可复用的结构。', steps: '1. 收集 5 条同赛道爆款\n2. 逐条记录画面、口播、钩子、卖点、节奏、评论区\n3. 归纳共性结构\n4. 套用到自己的选题' },
@@ -1395,24 +1419,20 @@
         { id: 't3', title: '外拍素材归档流程', scene: '素材管理', desc: '拍完立刻归档，减少后期找素材的时间。', steps: '1. 相机卡导入本地项目目录\n2. 云端备份一份\n3. 按 素材 / 成片 分级\n4. 标记可用片段' },
         { id: 't4', title: '一周复盘模板', scene: '个人管理', desc: '每周固定回答四个问题。', steps: '1. 本周完成了什么\n2. 卡在哪里\n3. 下周只保留哪三件事\n4. 有什么可以沉淀成模板', next: '周日晚按模板复盘一次' }
       ],
-      ideas: [
-        { id: 'i1', title: '把选品过程拍成一条 vlog', content: '把 1688 拿样的过程拍成一条 vlog，顺便测试账号方向。', createdAt: '2026-12-08T10:00:00.000Z' },
-        { id: 'i2', title: '先跑一个平台', content: '视频号和小红书先选一个主阵地跑通，不要同时铺开。', createdAt: '2026-12-09T08:30:00.000Z' }
-      ]
+      ideas: []
     };
 
     const views = {
-      'resource-all': { group: 'resource', type: 'resource', title: '资源', subtitle: '收集网址、工具、想法，标注用途并绑定目标', filter: () => true },
+      'resource-all': { group: 'resource', type: 'resource', title: '资源', subtitle: '所有资源，可按目标查看关联', filter: () => true },
       'resource-web': { group: 'resource', type: 'resource', title: '网址工具', subtitle: '常用的网址与工具，按可用性筛选', filter: r => ['网址', '工具'].includes(r.type) },
       'resource-note': { group: 'resource', type: 'resource', title: '想法笔记', subtitle: '零散的想法和笔记，验证后再转正式资源', filter: r => ['想法', '笔记'].includes(r.type) },
       'resource-pending': { group: 'resource', type: 'resource', title: '待验证', subtitle: '还不确定是否有用，用完记得回到这里更新状态', filter: r => r.status === 'pending' },
       'resource-available': { group: 'resource', type: 'resource', title: '可用', subtitle: '已经验证过的资源，可以直接复用', filter: r => r.status === 'available' },
       'resource-discard': { group: 'resource', type: 'resource', title: '废弃', subtitle: '验证后决定不用的资源，留作记录', filter: r => r.status === 'discard' },
       'goal-active': { group: 'goal', type: 'goal', title: '目标', subtitle: '正在推进的目标，资源可以绑定到具体目标上', filter: g => g.status === 'active' },
-      'goal-done': { group: 'goal', type: 'goal', title: '目标 · 已完成', subtitle: '完成的目标，别忘了把流程沉淀成模板', filter: g => g.status === 'done' },
+      'goal-done': { group: 'goal', type: 'goal', title: '目标 · 已完成', subtitle: '完成的目标，资源已进入沉淀', filter: g => g.status === 'done' },
       'goal-paused': { group: 'goal', type: 'goal', title: '目标 · 搁置', subtitle: '暂时放一放的目标', filter: g => g.status === 'paused' },
-      'template-all': { group: 'template', type: 'template', title: '沉淀', subtitle: '把跑通的流程存成模板，下次直接套用', filter: () => true },
-      'idea-all': { group: 'idea', type: 'idea', title: '想法库', subtitle: '随手记下的念头都在这里，可以转成资源继续跟进', filter: () => true }
+      'idea-all': { group: 'idea', type: 'resource', title: '想法库', subtitle: '随手记下的念头都在这里，可以直接绑定目标', filter: r => r.type === '想法' }
     };
 
     const fieldDefs = {
@@ -1429,30 +1449,21 @@
         { key: 'title', label: '标题', control: 'text', required: true },
         { key: 'desc', label: '说明', control: 'textarea' },
         { key: 'status', label: '状态', control: 'select', options: [{ value: 'active', label: '进行中' }, { value: 'done', label: '已完成' }, { value: 'paused', label: '搁置' }] },
-        { key: 'deadline', label: '截止日期（可选）', control: 'date' },
         { key: 'next', label: '下一步行动（可选）', control: 'text', placeholder: '例如：完成第 1 条脚本' }
-      ],
-      template: [
-        { key: 'title', label: '标题', control: 'text', required: true },
-        { key: 'scene', label: '适用场景', control: 'text', placeholder: '例如：短视频选题' },
-        { key: 'desc', label: '说明', control: 'textarea' },
-        { key: 'steps', label: '步骤', control: 'textarea', placeholder: '一行一步' },
-        { key: 'next', label: '下一步行动（可选）', control: 'text', placeholder: '例如：下次套用这个模板' }
-      ],
-      idea: [
-        { key: 'title', label: '标题', control: 'text', required: true },
-        { key: 'content', label: '内容', control: 'textarea', required: true }
       ]
     };
 
     let state = null;
     let lastSynced = '';
-    let currentView = 'resource-all';
+    let currentView = 'resource-web';
     let currentSelection = { type: 'resource', id: 'r1' };
     let searchQuery = '';
     let linkFilter = null;
     let editing = null;
     let toastTimer = null;
+    let formBaseline = '';
+    let skipDirtyConfirm = false;
+    let lastFocus = null;
 
     function uid() {
       return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -1463,12 +1474,43 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const data = JSON.parse(raw);
-          if (['resources', 'goals', 'templates', 'ideas'].every(k => Array.isArray(data[k]))) return data;
+          if (['resources', 'goals', 'templates', 'ideas'].every(k => Array.isArray(data[k]))) return migrateState(data);
         }
       } catch (e) {
         // 本地存储不可用时退回示例数据
       }
       return JSON.parse(JSON.stringify(seed));
+    }
+
+    function migrateState(data) {
+      if (!data) return data;
+      data.resources = Array.isArray(data.resources) ? data.resources : [];
+      data.goals = Array.isArray(data.goals) ? data.goals : [];
+      data.templates = Array.isArray(data.templates) ? data.templates : [];
+      data.ideas = Array.isArray(data.ideas) ? data.ideas : [];
+      const now = new Date().toISOString();
+      if (data.ideas.length) {
+        data.ideas.forEach(idea => {
+          if (!data.resources.some(r => r.id === idea.id)) {
+            data.resources.unshift({
+              id: idea.id,
+              title: idea.title || (idea.content || '').slice(0, 24),
+              desc: idea.content || '',
+              type: '想法',
+              status: 'pending',
+              targetId: '',
+              url: '',
+              next: '',
+              createdAt: idea.createdAt || now
+            });
+          }
+        });
+        data.ideas = [];
+      }
+      data.resources.forEach(item => { if (!item.createdAt) item.createdAt = now; });
+      data.goals.forEach(item => { if (!item.createdAt) item.createdAt = now; });
+      data.templates.forEach(item => { if (!item.createdAt) item.createdAt = now; });
+      return data;
     }
 
     function isValidData(data) {
@@ -1482,10 +1524,11 @@
 
     function persist() {
       const raw = JSON.stringify(state);
+      let savedLocal = true;
       try {
         localStorage.setItem(STORAGE_KEY, raw);
       } catch (e) {
-        // 本地缓存不可用时仍尝试同步到服务
+        savedLocal = false;
       }
       setSyncStatus('同步中…');
       fetch('/api/data', {
@@ -1495,12 +1538,15 @@
       }).then(response => {
         if (response.ok) {
           lastSynced = raw;
-          setSyncStatus('已同步');
+          setSyncStatus(savedLocal ? '已同步' : '已同步 · 本地已满');
+          if (!savedLocal) showToast('本地存储空间已满，已仅保存到服务器');
         } else {
           setSyncStatus('同步失败');
+          if (!savedLocal) showToast('本地存储空间已满，且无法同步到服务器');
         }
       }).catch(() => {
-        setSyncStatus('离线 · 本地保存');
+        setSyncStatus(savedLocal ? '离线 · 本地保存' : '离线 · 本地已满');
+        if (!savedLocal) showToast('本地存储空间已满，请删除部分旧数据');
       });
     }
 
@@ -1532,8 +1578,8 @@
         if (response.ok) {
           const data = await response.json();
           if (isValidData(data)) {
-            state = data;
-            lastSynced = JSON.stringify(data);
+            state = migrateState(data);
+            lastSynced = JSON.stringify(state);
             try { localStorage.setItem(STORAGE_KEY, lastSynced); } catch (e) {}
             setSyncStatus('已同步');
           }
@@ -1545,9 +1591,9 @@
         state = loadState();
         setSyncStatus('离线 · 本地保存');
       }
-      if (!lastSynced) persist();
       currentSelection = { type: views[currentView].type, id: null };
       renderAll();
+      persist();
       startPolling();
     }
 
@@ -1595,7 +1641,6 @@
 
     function updateCounts() {
       const counts = {
-        'resource-all': state.resources.length,
         'resource-web': state.resources.filter(r => ['网址', '工具'].includes(r.type)).length,
         'resource-note': state.resources.filter(r => ['想法', '笔记'].includes(r.type)).length,
         'resource-pending': state.resources.filter(r => r.status === 'pending').length,
@@ -1603,8 +1648,7 @@
         'goal-active': state.goals.filter(g => g.status === 'active').length,
         'goal-done': state.goals.filter(g => g.status === 'done').length,
         'goal-paused': state.goals.filter(g => g.status === 'paused').length,
-        'template-all': state.templates.length,
-        'idea-all': state.ideas.length
+        'idea-all': state.resources.filter(r => r.type === '想法').length
       };
       Object.keys(counts).forEach(key => {
         const el = document.getElementById('count-' + key);
@@ -1616,8 +1660,8 @@
     }
 
     function renderNav() {
-      const statusViews = ['resource-pending', 'resource-available', 'resource-discard'];
-      const activeView = statusViews.includes(currentView) ? 'resource-all' : currentView;
+      const fallbackViews = ['resource-pending', 'resource-available', 'resource-discard', 'resource-all'];
+      const activeView = fallbackViews.includes(currentView) ? 'resource-web' : currentView;
       document.querySelectorAll('.item').forEach(el => {
         el.classList.toggle('active', el.dataset.view === activeView);
       });
@@ -1628,14 +1672,12 @@
       const available = state.resources.filter(r => r.status === 'available').length;
       const linked = state.resources.filter(r => !!r.targetId).length;
       const steps = [
-        { key: 'resource-all', label: '收集', count: total },
+        { key: 'resource-web', label: '收集', count: state.resources.filter(r => ['网址', '工具'].includes(r.type)).length },
         { key: 'resource-pending', label: '验证', count: state.resources.filter(r => r.status === 'pending').length },
-        { key: 'goal-active', label: '绑定目标', count: linked },
-        { key: 'template-all', label: '沉淀复用', count: state.templates.length }
+        { key: 'goal-active', label: '绑定目标', count: linked }
       ];
       const activeStep = currentView.startsWith('goal-') ? 2
-        : currentView === 'template-all' ? 3
-        : currentView === 'resource-pending' || currentView === 'resource-available' ? 1 : 0;
+        : currentView === 'resource-pending' || currentView === 'resource-available' || currentView === 'resource-discard' ? 1 : 0;
       document.getElementById('flowStrip').innerHTML = steps.map((step, index) => `
         ${index ? '<span class="flow-arrow">›</span>' : ''}
         <div class="flow-step ${index === activeStep ? 'active' : ''}" style="animation-delay: ${index * 45}ms" onclick="switchView('${step.key}')">
@@ -1649,7 +1691,17 @@
     function cardHtml(item, type, index) {
       const active = currentSelection.type === type && currentSelection.id === item.id;
       let title, desc, footer;
-      if (type === 'resource') {
+      const dateTag = `<span class="tag">${escapeHtml((item.createdAt || '').slice(0, 10) || '未记录')}</span>`;
+      if (type === 'goal') {
+        const linked = state.resources.filter(r => r.targetId === item.id).length;
+        title = escapeHtml(item.title);
+        desc = escapeHtml(item.desc || '暂无说明');
+        footer = `
+          <span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span>
+          <span class="tag">${linked} 个关联资源</span>
+          ${dateTag}
+        `;
+      } else {
         const goal = findGoal(item.targetId);
         title = escapeHtml(item.title);
         desc = escapeHtml(item.desc || '暂无说明');
@@ -1658,29 +1710,10 @@
           <span class="tag">${escapeHtml(item.type || '未分类')}</span>
           ${goal ? `<span class="link-target" onclick="event.stopPropagation(); viewGoal('${goal.id}')">→ ${escapeHtml(goal.title)}</span>` : ''}
           ${safeUrl(item.url) ? `<a class="card-link" href="${safeUrl(item.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">打开 ↗</a>` : ''}
+          ${dateTag}
         `;
-      } else if (type === 'goal') {
-        const linked = state.resources.filter(r => r.targetId === item.id).length;
-        title = escapeHtml(item.title);
-        desc = escapeHtml(item.desc || '暂无说明');
-        footer = `
-          <span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span>
-          ${item.deadline ? `<span class="tag">${escapeHtml(item.deadline)} 截止</span>` : ''}
-          <span class="tag">${linked} 个关联资源</span>
-        `;
-      } else if (type === 'template') {
-        title = escapeHtml(item.title);
-        desc = escapeHtml(item.desc || '暂无说明');
-        footer = `
-          ${item.scene ? `<span class="tag">${escapeHtml(item.scene)}</span>` : ''}
-          <span class="tag">${(item.steps || '').split('\n').filter(Boolean).length} 个步骤</span>
-        `;
-      } else {
-        title = escapeHtml(item.title || (item.content || '').slice(0, 24));
-        desc = escapeHtml(item.content || '');
-        footer = `<span class="tag">${escapeHtml((item.createdAt || '').slice(0, 10) || '未记录时间')}</span>`;
       }
-      const nextHtml = type !== 'idea' && item.next
+      const nextHtml = item.next
         ? `<div class="card-next">✎ ${escapeHtml(item.next)}</div>` : '';
       return `
         <div class="card ${active ? 'active' : ''}" style="animation-delay: ${Math.min(index, 8) * 35}ms" onclick="selectItem('${item.id}')">
@@ -1707,7 +1740,7 @@
       const statusSelect = document.getElementById('statusFilter');
       statusSelect.style.display = view.type === 'resource' ? '' : 'none';
       statusSelect.value = ['resource-pending', 'resource-available', 'resource-discard'].includes(currentView)
-        ? currentView : 'resource-all';
+        ? currentView : '';
 
       const chip = document.getElementById('filterChip');
       if (view.type === 'resource' && linkFilter) {
@@ -1719,9 +1752,21 @@
       }
 
       const grid = document.getElementById('cardGrid');
-      grid.innerHTML = list.length
-        ? list.map((item, index) => cardHtml(item, view.type, index)).join('')
-        : `<div class="empty-state"><span class="empty-icon">◌</span>这里还没有内容<br>先记一条想法，再验证、绑定目标，最后沉淀成模板</div>`;
+      if (list.length) {
+        grid.innerHTML = list.map((item, index) => cardHtml(item, view.type, index)).join('');
+      } else {
+        const hasAnyData = state[view.type + 's'].length > 0;
+        grid.innerHTML = hasAnyData
+          ? `<div class="empty-state"><span class="empty-icon">◌</span>没有匹配当前筛选条件的内容<br><button class="btn btn-secondary" onclick="clearFilters()">清除筛选</button></div>`
+          : `<div class="empty-state"><span class="empty-icon">◌</span>这里还没有内容，点右上角新建开始<br>先记一条想法，再验证、绑定目标</div>`;
+      }
+    }
+
+    function clearFilters() {
+      searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      linkFilter = null;
+      renderAll();
     }
 
     function renderDetail() {
@@ -1735,10 +1780,26 @@
       let body = '';
       let actions = '';
       let nextBox = '';
-      if (currentSelection.type !== 'idea' && item.next) {
+      if (item.next) {
         nextBox = `<div class="next-box"><div class="detail-label">下一步行动</div><div class="detail-value">${escapeHtml(item.next)}</div><div class="next-actions"><button class="btn btn-primary" onclick="completeNext()">✓ 完成下一步</button></div></div>`;
       }
-      if (currentSelection.type === 'resource') {
+      const dateSection = `<div class="detail-section"><div class="detail-label">创建日期</div><div class="detail-value">${escapeHtml((item.createdAt || '').slice(0, 10) || '未记录')}</div></div>`;
+      if (currentSelection.type === 'goal') {
+        const linked = state.resources.filter(r => r.targetId === item.id).length;
+        body = `
+          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
+          <div class="detail-row">
+            <div class="detail-section"><div class="detail-label">状态</div><div class="detail-value"><span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span></div></div>
+            ${dateSection}
+          </div>
+          <div class="detail-section"><div class="detail-label">关联资源</div><div class="detail-value ${linked ? 'clickable' : ''}" ${linked ? `onclick="viewLinkedResources('${item.id}')"` : ''}>${linked} 个${linked ? ' · 点击查看' : ''}</div></div>
+        `;
+        actions = `
+          <button class="btn btn-secondary" onclick="openEditor('goal', '${item.id}')">编辑</button>
+          <button class="btn btn-primary" onclick="viewLinkedResources('${item.id}')">关联资源</button>
+          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
+        `;
+      } else {
         const goal = findGoal(item.targetId);
         const url = safeUrl(item.url);
         body = `
@@ -1746,53 +1807,18 @@
           <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
           <div class="detail-row">
             <div class="detail-section"><div class="detail-label">状态</div><div class="detail-value"><span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span></div></div>
-            <div class="detail-section"><div class="detail-label">关联目标</div><div class="detail-value ${goal ? 'clickable' : ''}" ${goal ? `onclick="viewGoal('${goal.id}')"` : ''}>${goal ? escapeHtml(goal.title) : '无'}</div></div>
+            ${dateSection}
           </div>
+          <div class="detail-section"><div class="detail-label">关联目标</div><div class="detail-value ${goal ? 'clickable' : ''}" ${goal ? `onclick="viewGoal('${goal.id}')"` : ''}>${goal ? escapeHtml(goal.title) : '无'}</div></div>
           ${url ? `<div class="detail-section"><div class="detail-label">链接</div><div class="detail-value"><a href="${url}" target="_blank" rel="noopener" style="color:#4a7cff">${url} ↗</a></div></div>` : ''}
         `;
         actions = `
-          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
-          ${goal ? `<button class="btn btn-primary" onclick="viewGoal('${goal.id}')">查看目标</button>` : `<button class="btn btn-primary" onclick="openEditor()">关联目标</button>`}
-          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
-        `;
-      } else if (currentSelection.type === 'goal') {
-        const linked = state.resources.filter(r => r.targetId === item.id).length;
-        body = `
-          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
-          <div class="detail-row">
-            <div class="detail-section"><div class="detail-label">状态</div><div class="detail-value"><span class="status ${escapeHtml(item.status)}">${escapeHtml(statusLabels[item.status] || item.status)}</span></div></div>
-            <div class="detail-section"><div class="detail-label">截止日期</div><div class="detail-value">${escapeHtml(item.deadline || '未设置')}</div></div>
-          </div>
-          <div class="detail-section"><div class="detail-label">关联资源</div><div class="detail-value ${linked ? 'clickable' : ''}" ${linked ? `onclick="viewLinkedResources('${item.id}')"` : ''}>${linked} 个${linked ? ' · 点击查看' : ''}</div></div>
-        `;
-        actions = `
-          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
-          <button class="btn btn-primary" onclick="viewLinkedResources('${item.id}')">关联资源</button>
-          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
-        `;
-      } else if (currentSelection.type === 'template') {
-        body = `
-          <div class="detail-section"><div class="detail-label">适用场景</div><div class="detail-value">${escapeHtml(item.scene || '未标注')}</div></div>
-          <div class="detail-section"><div class="detail-label">说明</div><div class="detail-value">${escapeHtml(item.desc || '暂无说明')}</div></div>
-          <div class="detail-section"><div class="detail-label">步骤</div><div class="detail-value"><pre>${escapeHtml(item.steps || '暂无步骤')}</pre></div></div>
-        `;
-        actions = `
-          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
-          <button class="btn btn-primary" onclick="copyTemplate('${item.id}')">复制步骤</button>
-          <button class="btn btn-danger" onclick="deleteItem()">删除</button>
-        `;
-      } else {
-        body = `
-          <div class="detail-section"><div class="detail-label">内容</div><div class="detail-value">${escapeHtml(item.content || '')}</div></div>
-          <div class="detail-section"><div class="detail-label">记录时间</div><div class="detail-value">${escapeHtml((item.createdAt || '').replace('T', ' ').slice(0, 16) || '未记录')}</div></div>
-        `;
-        actions = `
-          <button class="btn btn-secondary" onclick="openEditor()">编辑</button>
-          <button class="btn btn-primary" onclick="ideaToResource('${item.id}')">转为资源</button>
+          <button class="btn btn-secondary" onclick="openEditor('resource', '${item.id}')">编辑</button>
+          ${goal ? `<button class="btn btn-primary" onclick="viewGoal('${goal.id}')">查看目标</button>` : `<button class="btn btn-primary" onclick="openEditor('resource', '${item.id}')">关联目标</button>`}
           <button class="btn btn-danger" onclick="deleteItem()">删除</button>
         `;
       }
-      panel.innerHTML = `<div class="detail-content"><div class="detail-title">${escapeHtml(item.title || (item.content || '').slice(0, 24))}</div>${nextBox}${body}<div class="detail-actions">${actions}</div></div>`;
+      panel.innerHTML = `<div class="detail-content"><div class="detail-title">${escapeHtml(item.title)}</div>${nextBox}${body}<div class="detail-actions">${actions}</div></div>`;
     }
 
     function completeNext() {
@@ -1817,9 +1843,20 @@
       searchQuery = '';
       document.getElementById('searchInput').value = '';
       if (!views[viewKey].filter || views[viewKey].type !== 'resource') linkFilter = null;
+      if (viewKey !== 'resource-all') linkFilter = null;
+      collapseOtherGroups(views[viewKey].group);
       const group = document.getElementById('group-' + views[viewKey].group);
       if (group && group.classList.contains('collapsed')) toggleGroup(views[viewKey].group, false);
       renderAll();
+    }
+
+    function collapseOtherGroups(activeGroup) {
+      ['resource', 'goal', 'idea', 'template'].forEach(name => {
+        if (name !== activeGroup) {
+          const el = document.getElementById('group-' + name);
+          if (el && !el.classList.contains('collapsed')) collapseGroup(name);
+        }
+      });
     }
 
     function revealDetailOnMobile() {
@@ -1840,18 +1877,14 @@
       const items = group.querySelector('.group-items');
       const willExpand = group.classList.contains('collapsed');
 
-      // 资源与目标互斥展开
-      if (willExpand && (name === 'resource' || name === 'goal')) {
-        collapseGroup(name === 'resource' ? 'goal' : 'resource');
-      }
       if (willExpand) {
+        collapseOtherGroups(name);
         group.classList.remove('collapsed');
         items.style.maxHeight = items.scrollHeight + 'px';
         if (navigate) {
           const primaryView = {
-            resource: 'resource-all',
+            resource: 'resource-web',
             goal: 'goal-active',
-            template: 'template-all',
             idea: 'idea-all'
           }[name];
           if (primaryView) switchView(primaryView);
@@ -1870,6 +1903,7 @@
     }
 
     function handleStatusFilter(value) {
+      if (!value) return;
       switchView(value);
     }
 
@@ -1888,7 +1922,8 @@
       if (!views[currentView]) currentView = 'goal-active';
       currentSelection = { type: 'goal', id };
       const group = document.getElementById('group-goal');
-      if (group.classList.contains('collapsed')) toggleGroup('goal');
+      if (group.classList.contains('collapsed')) toggleGroup('goal', false);
+      collapseOtherGroups('goal');
       renderAll();
       revealDetailOnMobile();
     }
@@ -1902,7 +1937,8 @@
       document.getElementById('searchInput').value = '';
       currentSelection = { type: 'resource', id: null };
       const group = document.getElementById('group-resource');
-      if (group.classList.contains('collapsed')) toggleGroup('resource');
+      if (group.classList.contains('collapsed')) toggleGroup('resource', false);
+      collapseOtherGroups('resource');
       renderAll();
       revealDetailOnMobile();
     }
@@ -1910,23 +1946,6 @@
     function clearLinkFilter() {
       linkFilter = null;
       renderAll();
-    }
-
-    async function copyTemplate(id) {
-      const template = findItem('template', id);
-      if (!template) return;
-      try {
-        await navigator.clipboard.writeText(template.steps || '');
-        showToast('步骤已复制');
-      } catch (e) {
-        showToast('复制失败，请手动选中步骤文本');
-      }
-    }
-
-    function ideaToResource(id) {
-      const idea = findItem('idea', id);
-      if (!idea) return;
-      openEditor('resource', null, { title: idea.title, type: '想法', status: 'pending', desc: idea.content, targetId: '', url: '' });
     }
 
     function fieldHtml(field, value) {
@@ -1952,29 +1971,43 @@
       return `<div class="form-group">${label}<input type="${field.control}" name="${field.key}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder || '')}" ${field.required ? 'required' : ''}></div>`;
     }
 
+    function serializeForm() {
+      const form = document.getElementById('itemForm');
+      const values = {};
+      new FormData(form).forEach((value, key) => { values[key] = String(value || '').trim(); });
+      return JSON.stringify(values);
+    }
+
     function openEditor(type, id, prefill) {
       const itemType = type || views[currentView].type;
+      if (!fieldDefs[itemType]) return;
       editing = { type: itemType, id: id || null };
+      lastFocus = document.activeElement;
       const current = id ? findItem(itemType, id) : null;
       const source = prefill || current || {};
       const defaults = {
         resource: { type: '网址', status: 'pending', targetId: '', url: '', desc: '', next: '' },
-        goal: { status: 'active', deadline: '', desc: '', next: '' },
-        template: { scene: '', desc: '', steps: '', next: '' },
-        idea: { title: '', content: '' }
+        goal: { status: 'active', desc: '', next: '' }
       };
-      const values = Object.assign({}, defaults[itemType], source);
-      document.getElementById('modalTitle').textContent = (id ? '编辑' : '新建') + typeNames[itemType];
+      const values = Object.assign({}, defaults[itemType] || {}, source);
+      document.getElementById('modalTitle').textContent = (id ? '编辑' : '新建') + (typeNames[itemType] || itemType);
       document.getElementById('formFields').innerHTML = fieldDefs[itemType]
         .map(field => fieldHtml(field, values[field.key])).join('');
       document.getElementById('modalBackdrop').classList.add('show');
+      skipDirtyConfirm = false;
+      formBaseline = serializeForm();
       const firstInput = document.querySelector('#formFields input, #formFields textarea');
       if (firstInput) firstInput.focus();
     }
 
     function closeModal() {
+      if (!skipDirtyConfirm && serializeForm() !== formBaseline) {
+        if (!confirm('表单中有未保存的内容，确定放弃吗？')) return;
+      }
       document.getElementById('modalBackdrop').classList.remove('show');
       editing = null;
+      if (lastFocus && lastFocus.focus) lastFocus.focus();
+      lastFocus = null;
     }
 
     function submitForm(event) {
@@ -1990,11 +2023,11 @@
         const item = findItem(type, id);
         if (item) Object.assign(item, values);
       } else {
-        const item = Object.assign({ id: uid() }, values);
-        if (type === 'idea') item.createdAt = new Date().toISOString();
+        const item = Object.assign({ id: uid(), createdAt: new Date().toISOString() }, values);
         state[type + 's'].unshift(item);
         currentSelection = { type, id: item.id };
       }
+      skipDirtyConfirm = true;
       persist();
       closeModal();
       renderAll();
@@ -2023,16 +2056,22 @@
     function saveQuickNote(input) {
       const text = input.value.trim();
       if (!text) return;
-      state.ideas.unshift({
+      const item = {
         id: uid(),
         title: text.slice(0, 24),
-        content: text,
+        desc: text,
+        type: '想法',
+        status: 'pending',
+        targetId: '',
+        url: '',
+        next: '',
         createdAt: new Date().toISOString()
-      });
+      };
+      state.resources.unshift(item);
       input.value = '';
       persist();
-      if (currentView === 'idea-all') {
-        currentSelection = { type: 'idea', id: state.ideas[0].id };
+      if (currentView === 'idea-all' || currentView === 'resource-note') {
+        currentSelection = { type: 'resource', id: item.id };
         renderAll();
       } else {
         updateCounts();
@@ -2042,6 +2081,20 @@
 
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape') closeModal();
+      if (event.key === 'Tab' && document.getElementById('modalBackdrop').classList.contains('show')) {
+        const focusable = [...document.querySelectorAll('#modalBackdrop button, #modalBackdrop input, #modalBackdrop select, #modalBackdrop textarea')]
+          .filter(el => !el.disabled && el.offsetParent !== null);
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     });
 
     initState().then(() => {
